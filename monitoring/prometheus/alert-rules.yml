@@ -1,0 +1,85 @@
+groups:
+  - name: medical-rag
+    rules:
+      # High error rate
+      - alert: MedicalRagHighErrorRate
+        expr: |
+          (
+            sum(rate(medical_rag_requests_total{status=~"5.."}[5m]))
+            /
+            sum(rate(medical_rag_requests_total[5m]))
+          ) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+          service: medical-rag
+        annotations:
+          summary: "Medical RAG high error rate"
+          description: "Error rate is {{ $value | humanizePercentage }} over the last 5 minutes"
+
+      # High latency
+      - alert: MedicalRagHighLatency
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(medical_rag_request_duration_seconds_bucket[5m])) by (le)
+          ) > 3
+        for: 3m
+        labels:
+          severity: warning
+          service: medical-rag
+        annotations:
+          summary: "Medical RAG p99 latency > 3s"
+          description: "p99 latency is {{ $value }}s"
+
+      # High emergency detection rate (potential safety issue)
+      - alert: MedicalRagEmergencySpike
+        expr: |
+          sum(rate(medical_rag_query_type_total{emergency="true"}[10m]))
+          > 10
+        for: 2m
+        labels:
+          severity: warning
+          service: medical-rag
+        annotations:
+          summary: "Emergency query spike detected"
+          description: "High rate of emergency queries - verify system is handling them correctly"
+
+      # Low confidence rate
+      - alert: MedicalRagLowConfidence
+        expr: |
+          (
+            sum(rate(medical_rag_retrieval_confidence_bucket{le="0.3"}[10m]))
+            /
+            sum(rate(medical_rag_retrieval_confidence_count[10m]))
+          ) > 0.3
+        for: 5m
+        labels:
+          severity: warning
+          service: medical-rag
+        annotations:
+          summary: "Low retrieval confidence rate"
+          description: "{{ $value | humanizePercentage }} of queries have confidence < 0.3"
+
+      # Pod crash loop
+      - alert: MedicalRagPodCrashLoop
+        expr: |
+          rate(kube_pod_container_status_restarts_total{namespace="medical-rag"}[15m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+          service: medical-rag
+        annotations:
+          summary: "Medical RAG pod crash looping"
+          description: "Pod {{ $labels.pod }} has restarted"
+
+      # Safety event
+      - alert: MedicalRagSafetyEvent
+        expr: |
+          sum(rate(medical_rag_safety_events_total[5m])) > 0
+        for: 1m
+        labels:
+          severity: critical
+          service: medical-rag
+        annotations:
+          summary: "Safety event detected in Medical RAG"
+          description: "Safety event type: {{ $labels.event_type }}"

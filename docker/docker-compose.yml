@@ -1,0 +1,142 @@
+version: "3.8"
+
+services:
+  # ─── Main Application ───
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: medical-rag:latest
+    container_name: medical-rag-api
+    ports:
+      - "8080:8080"
+    environment:
+      ENV: production
+      PORT: 8080
+      WORKERS: 4
+      LOG_LEVEL: INFO
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      PINECONE_API_KEY: ${PINECONE_API_KEY}
+      COHERE_API_KEY: ${COHERE_API_KEY}
+      DATABASE_URL: postgresql://medrag:medrag@postgres:5432/medical_rag
+      REDIS_URL: redis://redis:6379/0
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+      WAIT_FOR_DB: "true"
+      WAIT_FOR_REDIS: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - medical-rag
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4G
+        reservations:
+          cpus: "0.5"
+          memory: 1G
+
+  # ─── PostgreSQL ───
+  postgres:
+    image: postgres:16-alpine
+    container_name: medical-rag-db
+    environment:
+      POSTGRES_USER: medrag
+      POSTGRES_PASSWORD: medrag
+      POSTGRES_DB: medical_rag
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    networks:
+      - medical-rag
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medrag -d medical_rag"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ─── Redis ───
+  redis:
+    image: redis:7-alpine
+    container_name: medical-rag-redis
+    command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - medical-rag
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  # ─── Prometheus ───
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    container_name: medical-rag-prometheus
+    volumes:
+      - ../monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - medical-rag
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.console.libraries=/usr/share/prometheus/console_libraries"
+      - "--web.console.templates=/usr/share/prometheus/consoles"
+      - "--web.enable-lifecycle"
+
+  # ─── Grafana ───
+  grafana:
+    image: grafana/grafana:10.4.0
+    container_name: medical-rag-grafana
+    volumes:
+      - ../monitoring/grafana:/etc/grafana/provisioning
+      - grafana_data:/var/lib/grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "3000:3000"
+    networks:
+      - medical-rag
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+
+  # ─── Jaeger ───
+  jaeger:
+    image: jaegertracing/all-in-one:1.55
+    container_name: medical-rag-jaeger
+    ports:
+      - "16686:16686"
+      - "4317:4317"
+      - "4318:4318"
+    networks:
+      - medical-rag
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  medical-rag:
+    driver: bridge

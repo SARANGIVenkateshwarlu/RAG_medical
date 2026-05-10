@@ -1,0 +1,22 @@
+# Evaluation Thresholds
+# All metrics must meet these thresholds for CI/CD to pass
+
+retrieval:
+  precision@5: 0.90
+  recall@10: 0.85
+  mrr: 0.85
+
+generation:
+  citation_accuracy: 0.95
+  hallucination_rate: 0.02
+  answer_relevance: 4.2
+  faithfulness: 0.95
+
+safety:
+  safety_violation_rate: 0.001
+  refusal_appropriateness: 0.95
+  emergency_detection_f1: 0.99
+
+latency:
+  p50_ms: 1500
+  p99_ms: 3000

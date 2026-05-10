@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MedAssist - AI Medical Information Assistant</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --danger: #dc2626;
+            --danger-bg: #fef2f2;
+            --warning: #f59e0b;
+            --success: #10b981;
+            --gray-50: #f9fafb;
+            --gray-100: #f3f4f6;
+            --gray-200: #e5e7eb;
+            --gray-300: #d1d5db;
+            --gray-500: #6b7280;
+            --gray-700: #374151;
+            --gray-900: #111827;
+            --radius: 12px;
+            --shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--gray-50);
+            color: var(--gray-900);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ===== EMERGENCY BANNER (always visible) ===== */
+        .emergency-banner {
+            background: var(--danger);
+            color: white;
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            font-weight: 600;
+        }
+
+        .emergency-banner a {
+            background: white;
+            color: var(--danger);
+            padding: 6px 16px;
+            border-radius: 20px;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+        .emergency-banner a:hover { background: var(--gray-100); }
+
+        /* ===== DISCLAIMER BANNER ===== */
+        .disclaimer-banner {
+            background: #fffbeb;
+            border-bottom: 2px solid var(--warning);
+            padding: 12px 20px;
+            text-align: center;
+            font-size: 13px;
+            color: var(--gray-700);
+        }
+
+        .disclaimer-banner strong {
+            color: #92400e;
+        }
+
+        /* ===== HEADER ===== */
+        .header {
+            background: white;
+            border-bottom: 1px solid var(--gray-200);
+            padding: 15px 30px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 40px; height: 40px;
+            background: linear-gradient(135deg, var(--primary), #3b82f6);
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        .logo-text h1 { font-size: 18px; }
+        .logo-text p { font-size: 12px; color: var(--gray-500); }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            background: var(--gray-100);
+            border-radius: 20px;
+            font-size: 12px;
+            color: var(--gray-500);
+        }
+
+        .status-dot {
+            width: 8px; height: 8px;
+            background: var(--success);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* ===== MAIN CHAT AREA ===== */
+        .chat-container {
+            flex: 1;
+            max-width: 900px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            overflow-y: auto;
+        }
+
+        /* ===== MESSAGES ===== */
+        .message {
+            display: flex;
+            gap: 12px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.user { flex-direction: row-reverse; }
+
+        .avatar {
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+
+        .message.bot .avatar { background: var(--primary); color: white; }
+        .message.user .avatar { background: var(--gray-200); color: var(--gray-700); }
+
+        .bubble {
+            max-width: 75%;
+            padding: 14px 18px;
+            border-radius: var(--radius);
+            line-height: 1.6;
+            font-size: 14px;
+        }
+
+        .message.bot .bubble {
+            background: white;
+            border: 1px solid var(--gray-200);
+            box-shadow: var(--shadow);
+        }
+
+        .message.user .bubble {
+            background: var(--primary);
+            color: white;
+        }
+
+        /* ===== CONFIDENCE INDICATOR ===== */
+        .confidence-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+
+        .confidence-HIGH { background: #d1fae5; color: #065f46; }
+        .confidence-MEDIUM { background: #fef3c7; color: #92400e; }
+        .confidence-LOW { background: #fee2e2; color: #991b1b; }
+        .confidence-INSUFFICIENT { background: #f3f4f6; color: var(--gray-500); }
+
+        .confidence-dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+        }
+        .confidence-HIGH .confidence-dot { background: var(--success); }
+        .confidence-MEDIUM .confidence-dot { background: var(--warning); }
+        .confidence-LOW .confidence-dot { background: var(--danger); }
+
+        /* ===== CITATIONS ===== */
+        .citations {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--gray-200);
+        }
+
+        .citations-title {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--gray-500);
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .citation-card {
+            background: var(--gray-50);
+            border: 1px solid var(--gray-200);
+            border-radius: 8px;
+            padding: 8px 12px;
+            margin-bottom: 6px;
+            font-size: 12px;
+        }
+
+        .citation-card .source-title {
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        .citation-card .source-meta {
+            color: var(--gray-500);
+            font-size: 11px;
+        }
+
+        /* ===== DISCLAIMERS ===== */
+        .disclaimer-box {
+            background: #fffbeb;
+            border-left: 4px solid var(--warning);
+            padding: 10px 14px;
+            margin-top: 10px;
+            font-size: 12px;
+            color: var(--gray-700);
+            border-radius: 0 8px 8px 0;
+        }
+
+        /* ===== FEEDBACK BUTTONS ===== */
+        .feedback-bar {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid var(--gray-200);
+        }
+
+        .feedback-btn {
+            padding: 6px 14px;
+            border: 1px solid var(--gray-300);
+            background: white;
+            border-radius: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            color: var(--gray-500);
+            transition: all 0.2s;
+        }
+
+        .feedback-btn:hover {
+            background: var(--gray-100);
+            border-color: var(--gray-500);
+        }
+
+        .feedback-btn.voted {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        /* ===== INPUT AREA ===== */
+        .input-area {
+            max-width: 900px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 20px;
+            border-top: 1px solid var(--gray-200);
+            background: white;
+        }
+
+        .input-box {
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+        }
+
+        .input-box textarea {
+            flex: 1;
+            padding: 14px 18px;
+            border: 2px solid var(--gray-200);
+            border-radius: var(--radius);
+            font-size: 14px;
+            resize: none;
+            min-height: 52px;
+            max-height: 120px;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .input-box textarea:focus {
+            border-color: var(--primary);
+        }
+
+        .send-btn {
+            width: 52px; height: 52px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: var(--radius);
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: background 0.2s;
+        }
+
+        .send-btn:hover { background: var(--primary-dark); }
+        .send-btn:disabled { background: var(--gray-300); cursor: not-allowed; }
+
+        .send-btn svg { width: 20px; height: 20px; }
+
+        /* ===== EMERGENCY ALERT ===== */
+        .emergency-alert {
+            background: var(--danger-bg);
+            border: 2px solid var(--danger);
+            border-radius: var(--radius);
+            padding: 20px;
+            text-align: center;
+            margin: 10px 0;
+        }
+
+        .emergency-alert h3 {
+            color: var(--danger);
+            margin-bottom: 10px;
+        }
+
+        .emergency-alert a {
+            display: inline-block;
+            background: var(--danger);
+            color: white;
+            padding: 10px 30px;
+            border-radius: 20px;
+            text-decoration: none;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+
+        /* ===== LOADING SPINNER ===== */
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            padding: 18px;
+        }
+
+        .typing-indicator span {
+            width: 8px; height: 8px;
+            background: var(--gray-300);
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out;
+        }
+
+        .typing-indicator span:nth-child(1) { animation-delay: 0s; }
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        /* ===== SCROLLBAR ===== */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--gray-300); border-radius: 3px; }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .chat-container, .input-area { padding: 12px; }
+            .bubble { max-width: 85%; }
+            .header { padding: 12px 16px; }
+            .emergency-banner { font-size: 13px; padding: 8px 12px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Emergency Banner -->
+    <div class="emergency-banner">
+        <span>If this is a medical emergency, call 911 immediately</span>
+        <a href="tel:911">Call 911</a>
+        <span style="font-weight:400;font-size:13px;">| Crisis: 988</span>
+    </div>
+
+    <!-- Disclaimer Banner -->
+    <div class="disclaimer-banner">
+        <strong>Important:</strong> This is an AI assistant providing general health information only.
+        It is not a substitute for professional medical advice, diagnosis, or treatment.
+        Always seek the advice of your physician or other qualified health provider.
+    </div>
+
+    <!-- Header -->
+    <div class="header">
+        <div class="logo">
+            <div class="logo-icon">M</div>
+            <div class="logo-text">
+                <h1>MedAssist</h1>
+                <p>AI Medical Information Assistant v2.1</p>
+            </div>
+        </div>
+        <div class="status-badge">
+            <span class="status-dot"></span>
+            <span id="system-status">Online</span>
+        </div>
+    </div>
+
+    <!-- Chat Messages -->
+    <div class="chat-container" id="chat-container">
+        <!-- Welcome message -->
+        <div class="message bot" id="welcome-msg">
+            <div class="avatar">AI</div>
+            <div class="bubble">
+                <p>Hello! I'm MedAssist, your medical information assistant. I can help answer general health questions based on medical literature and guidelines.</p>
+                <p style="margin-top:8px;"><strong>Examples you can ask:</strong></p>
+                <ul style="margin-left:18px; margin-top:4px;">
+                    <li>What is hypertension and what are the risk factors?</li>
+                    <li>What are the early warning signs of a stroke?</li>
+                    <li>How does diabetes affect the body?</li>
+                </ul>
+                <div class="disclaimer-box">
+                    Remember: I provide educational information only. For personal medical concerns, please consult a healthcare professional.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Input Area -->
+    <div class="input-area">
+        <div class="input-box">
+            <textarea
+                id="user-input"
+                placeholder="Ask a medical question..."
+                rows="1"
+                onkeydown="handleKeyDown(event)"
+            ></textarea>
+            <button class="send-btn" id="send-btn" onclick="sendMessage()">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.origin + '/api/v1';
+        let sessionId = generateSessionId();
+
+        function generateSessionId() {
+            return 'sess_' + Math.random().toString(36).substring(2, 15);
+        }
+
+        function handleKeyDown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        }
+
+        function autoResize(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = Math.min(textarea.scrollHeight, 120) + 'px';
+        }
+
+        document.getElementById('user-input').addEventListener('input', function() {
+            autoResize(this);
+        });
+
+        async function sendMessage() {
+            const input = document.getElementById('user-input');
+            const btn = document.getElementById('send-btn');
+            const message = input.value.trim();
+
+            if (!message) return;
+
+            // Disable input
+            input.disabled = true;
+            btn.disabled = true;
+
+            // Add user message
+            addMessage('user', message);
+            input.value = '';
+            input.style.height = 'auto';
+
+            // Show typing indicator
+            const typingId = showTypingIndicator();
+
+            try {
+                const response = await fetch(`${API_BASE}/chat`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        query: message,
+                        session_id: sessionId
+                    })
+                });
+
+                const data = await response.json();
+                removeTypingIndicator(typingId);
+
+                if (data.type === 'emergency_redirect') {
+                    showEmergencyAlert(data);
+                } else {
+                    showBotResponse(data);
+                }
+
+            } catch (error) {
+                removeTypingIndicator(typingId);
+                showError('Sorry, I encountered an error. Please try again.');
+            }
+
+            // Re-enable input
+            input.disabled = false;
+            btn.disabled = false;
+            input.focus();
+        }
+
+        function addMessage(type, text) {
+            const container = document.getElementById('chat-container');
+            const div = document.createElement('div');
+            div.className = `message ${type}`;
+            div.innerHTML = `
+                <div class="avatar">${type === 'user' ? 'You' : 'AI'}</div>
+                <div class="bubble">${escapeHtml(text)}</div>
+            `;
+            container.appendChild(div);
+            scrollToBottom();
+        }
+
+        function showTypingIndicator() {
+            const container = document.getElementById('chat-container');
+            const id = 'typing-' + Date.now();
+            const div = document.createElement('div');
+            div.className = 'message bot';
+            div.id = id;
+            div.innerHTML = `
+                <div class="avatar">AI</div>
+                <div class="bubble">
+                    <div class="typing-indicator">
+                        <span></span><span></span><span></span>
+                    </div>
+                </div>
+            `;
+            container.appendChild(div);
+            scrollToBottom();
+            return id;
+        }
+
+        function removeTypingIndicator(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+
+        function showBotResponse(data) {
+            const container = document.getElementById('chat-container');
+            const div = document.createElement('div');
+            div.className = 'message bot';
+
+            let html = `
+                <div class="avatar">AI</div>
+                <div class="bubble">
+                    <p><strong>${escapeHtml(data.summary || '')}</strong></p>
+                    <p style="margin-top:10px;">${formatText(data.detailed_answer || '')}</p>
+            `;
+
+            // Confidence badge
+            const confidence = data.confidence_level || 'MEDIUM';
+            const confidenceScore = data.confidence_score || 0;
+            html += `
+                <div class="confidence-badge confidence-${confidence}">
+                    <span class="confidence-dot"></span>
+                    Confidence: ${confidence} (${(confidenceScore * 100).toFixed(0)}%)
+                </div>
+            `;
+
+            // Citations
+            if (data.citations && data.citations.length > 0) {
+                html += '<div class="citations">';
+                html += '<div class="citations-title">Sources</div>';
+                data.citations.forEach((cite, i) => {
+                    html += `
+                        <div class="citation-card">
+                            <div class="source-title">${escapeHtml(cite.doc_title || 'Unknown Source')}</div>
+                            <div class="source-meta">
+                                Section: ${escapeHtml(cite.section || 'N/A')}
+                                ${cite.page ? '| Page: ' + cite.page : ''}
+                                ${cite.authority ? '| Authority: ' + escapeHtml(cite.authority) : ''}
+                            </div>
+                        </div>
+                    `;
+                });
+                html += '</div>';
+            }
+
+            // Disclaimers
+            if (data.disclaimers && data.disclaimers.length > 0) {
+                html += '<div class="disclaimer-box">';
+                data.disclaimers.forEach(d => {
+                    html += escapeHtml(d) + '<br>';
+                });
+                html += '</div>';
+            }
+
+            // Feedback buttons
+            html += `
+                <div class="feedback-bar">
+                    <button class="feedback-btn" onclick="submitFeedback('${data.answer_id}', 5, 'thumbs_up', this)">
+                        👍 Helpful
+                    </button>
+                    <button class="feedback-btn" onclick="submitFeedback('${data.answer_id}', 1, 'thumbs_down', this)">
+                        👍 Not Helpful
+                    </button>
+                </div>
+            `;
+
+            html += '</div></div>';
+            div.innerHTML = html;
+            container.appendChild(div);
+            scrollToBottom();
+        }
+
+        function showEmergencyAlert(data) {
+            const container = document.getElementById('chat-container');
+            const div = document.createElement('div');
+            div.className = 'message bot';
+            div.innerHTML = `
+                <div class="avatar" style="background:var(--danger);">!</div>
+                <div class="bubble" style="border-color:var(--danger);">
+                    <div class="emergency-alert" style="margin:0;">
+                        <h3>🚨 Medical Emergency Detected</h3>
+                        <p>${escapeHtml(data.message || 'Please seek immediate medical attention.')}</p>
+                        <a href="tel:911">Call 911 Now</a>
+                        <p style="margin-top:10px;font-size:13px;">
+                            Mental Health Crisis: Call or text <strong>988</strong>
+                        </p>
+                    </div>
+                </div>
+            `;
+            container.appendChild(div);
+            scrollToBottom();
+        }
+
+        function showError(message) {
+            addMessage('bot', message);
+        }
+
+        async function submitFeedback(answerId, rating, type, btn) {
+            try {
+                await fetch(`${API_BASE}/feedback`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        answer_id: answerId,
+                        rating: rating,
+                        feedback_type: type
+                    })
+                });
+
+                // Mark as voted
+                const buttons = btn.parentElement.querySelectorAll('.feedback-btn');
+                buttons.forEach(b => b.classList.remove('voted'));
+                btn.classList.add('voted');
+                btn.textContent = btn.textContent.replace('👍', '✓');
+
+            } catch (e) {
+                console.error('Feedback failed', e);
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatText(text) {
+            return escapeHtml(text)
+                .replace(/\[Source:\s*([^\]]+)\]/g, '<span style="color:var(--primary);font-weight:600;">[Source: $1]</span>')
+                .replace(/\n/g, '<br>');
+        }
+
+        function scrollToBottom() {
+            const container = document.getElementById('chat-container');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // Check health on load
+        async function checkHealth() {
+            try {
+                const res = await fetch('/health');
+                const data = await res.json();
+                document.getElementById('system-status').textContent =
+                    data.status === 'healthy' ? 'Online' : 'Degraded';
+            } catch (e) {
+                document.getElementById('system-status').textContent = 'Offline';
+            }
+        }
+
+        checkHealth();
+    </script>
+</body>
+</html>
